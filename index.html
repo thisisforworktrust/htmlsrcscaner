@@ -47,60 +47,83 @@
 <footer>Created by HTML Src Extractor</footer>
 
 <script>
-  const dropArea = document.getElementById('dropArea');
-  const fileInput = document.getElementById('fileInput');
+const dropArea = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
 
-  dropArea.addEventListener('click', () => fileInput.click());
+dropArea.addEventListener('click', () => fileInput.click());
 
-  dropArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropArea.classList.add('hover');
-  });
+dropArea.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropArea.classList.add('hover');
+});
 
-  dropArea.addEventListener('dragleave', () => dropArea.classList.remove('hover'));
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('hover'));
 
-  dropArea.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropArea.classList.remove('hover');
-    if (e.dataTransfer.files.length) {
-      fileInput.files = e.dataTransfer.files;
-    }
-  });
+dropArea.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropArea.classList.remove('hover');
+  if (e.dataTransfer.files.length) {
+    fileInput.files = e.dataTransfer.files;
+  }
+});
 
-  function extractSrc() {
-    const srcList = document.getElementById('srcList');
-    srcList.innerHTML = ''; // clear previous results
+function extractSrc() {
+  const srcList = document.getElementById('srcList');
+  srcList.innerHTML = ''; // clear previous results
 
-    if (!fileInput.files.length) {
-      alert("Please select an HTML file first.");
+  if (!fileInput.files.length) {
+    alert("Please select an HTML file first.");
+    return;
+  }
+
+  const file = fileInput.files[0];
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    const htmlContent = e.target.result;
+
+    // Parse HTML
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlContent, "text/html");
+
+    const foundSrcs = new Set();
+
+    // 1. Find static HTML src attributes
+    const elements = doc.querySelectorAll('[src]');
+    elements.forEach(el => {
+      const srcValue = el.src || el.getAttribute('src');
+      if (srcValue) foundSrcs.add(srcValue);
+    });
+
+    // 2. Find src assignments inside inline JavaScript
+    const scripts = doc.querySelectorAll('script');
+    scripts.forEach(script => {
+      if (!script.src) { // skip external scripts
+        const jsText = script.textContent;
+        // Match patterns like: img.src = "URL" or script.src='URL'
+        const regex = /\.src\s*=\s*["']([^"']+)["']/g;
+        let match;
+        while ((match = regex.exec(jsText)) !== null) {
+          foundSrcs.add(match[1]);
+        }
+      }
+    });
+
+    if (foundSrcs.size === 0) {
+      srcList.innerHTML = "<li>No src attributes found.</li>";
       return;
     }
 
-    const file = fileInput.files[0];
-    const reader = new FileReader();
+    // Display results
+    foundSrcs.forEach(src => {
+      const li = document.createElement('li');
+      li.textContent = src;
+      srcList.appendChild(li);
+    });
+  };
 
-    reader.onload = function(e) {
-      const htmlContent = e.target.result;
-
-      // Parse HTML
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(htmlContent, "text/html");
-
-      const elements = doc.querySelectorAll('[src]');
-      if (elements.length === 0) {
-        srcList.innerHTML = "<li>No src attributes found.</li>";
-        return;
-      }
-
-      elements.forEach(el => {
-        const li = document.createElement('li');
-        li.textContent = el.src || el.getAttribute('src');
-        srcList.appendChild(li);
-      });
-    };
-
-    reader.readAsText(file);
-  }
+  reader.readAsText(file);
+}
 </script>
 
 </body>
